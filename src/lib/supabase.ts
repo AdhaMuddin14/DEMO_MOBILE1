@@ -15,7 +15,7 @@ const secureStorage = {
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(
-    "Supabase belum dikonfigurasi. Isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di .env.local.",
+    "Supabase belum dikonfigurasi. Isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di .env atau .env.local, lalu restart Expo.",
   );
 }
 

@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -65,8 +72,13 @@ export function SecureVaultDemo() {
         backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 16,
-        padding: 16,
+        borderRadius: 20,
+        padding: 18,
+        shadowColor: "#17243B",
+        shadowOpacity: 0.04,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 2,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -87,22 +99,22 @@ export function SecureVaultDemo() {
               minHeight: 48,
               borderWidth: 1,
               borderColor: colors.border,
-              borderRadius: 12,
+              borderRadius: 14,
               paddingHorizontal: 14,
               paddingVertical: 12,
               color: colors.dark,
-              backgroundColor: colors.white,
+              backgroundColor: "#F8FAFE",
             }}
           />
           {loading ? (
             <ActivityIndicator color={colors.primary} />
           ) : (
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               <Pressable
                 onPress={save}
                 style={[
                   bookStyles.button,
-                  { flex: 1, minWidth: 0, marginBottom: 0, paddingHorizontal: 4 },
+                  { flex: 1, minWidth: 82, marginBottom: 0, paddingHorizontal: 6 },
                 ]}
               >
                 <Text style={bookStyles.buttonText}>Simpan</Text>
@@ -113,9 +125,9 @@ export function SecureVaultDemo() {
                   bookStyles.button,
                   {
                     flex: 1,
-                    minWidth: 0,
+                    minWidth: 82,
                     marginBottom: 0,
-                    paddingHorizontal: 4,
+                    paddingHorizontal: 6,
                     backgroundColor: colors.primaryDark,
                   },
                 ]}
@@ -128,9 +140,9 @@ export function SecureVaultDemo() {
                   bookStyles.button,
                   {
                     flex: 1,
-                    minWidth: 0,
+                    minWidth: 82,
                     marginBottom: 0,
-                    paddingHorizontal: 4,
+                    paddingHorizontal: 6,
                     backgroundColor: "#DC2626",
                   },
                 ]}

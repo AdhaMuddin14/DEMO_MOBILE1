@@ -22,14 +22,14 @@ type LibraryTask = Database["public"]["Tables"]["library_tasks"]["Row"];
 const dashboardStyles = StyleSheet.create({
   content: {
     width: "100%",
-    maxWidth: 932,
+    maxWidth: 900,
     alignSelf: "center",
-    padding: 16,
-    gap: 12,
+    padding: 18,
+    gap: 14,
   },
   header: {
     marginBottom: 0,
-    gap: 10,
+    gap: 12,
   },
   headerTitle: {
     flexShrink: 1,
@@ -45,13 +45,18 @@ const dashboardStyles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
+    borderRadius: 20,
+    padding: 18,
+    gap: 14,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   cardTitle: {
     color: colors.dark,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
   },
   fieldLabel: {
@@ -61,32 +66,37 @@ const dashboardStyles = StyleSheet.create({
     marginBottom: -6,
   },
   input: {
-    minHeight: 48,
+    minHeight: 50,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: colors.dark,
-    backgroundColor: colors.white,
+    backgroundColor: "#F8FAFE",
   },
   actionButton: {
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   taskCard: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 15,
     gap: 12,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
   taskDetails: {
     flex: 1,
@@ -100,6 +110,7 @@ const dashboardStyles = StyleSheet.create({
   },
   taskActions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
   logoutButton: {
@@ -107,11 +118,12 @@ const dashboardStyles = StyleSheet.create({
     minWidth: 160,
     marginTop: 4,
     marginBottom: 8,
+    minHeight: 48,
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: colors.card,
   },
 });
@@ -481,11 +493,15 @@ export default function LibraryDashboard() {
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Ionicons name="mail-outline" size={20} color={colors.primary} />
-              <Text style={[bookStyles.author, { flex: 1 }]}>{user?.email ?? "Email tidak tersedia"}</Text>
+              <Text style={[bookStyles.author, { flex: 1 }]}>
+                {user?.email ?? "Email tidak tersedia"}
+              </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Ionicons name="ribbon-outline" size={20} color={colors.primary} />
-              <Text style={[bookStyles.author, { flex: 1 }]}>Peran Anggota: {memberRole}</Text>
+              <Text style={[bookStyles.author, { flex: 1 }]}>
+                Peran Anggota: {memberRole}
+              </Text>
             </View>
             <Text style={dashboardStyles.fieldLabel}>Nama Pengguna</Text>
             <TextInput
@@ -507,6 +523,7 @@ export default function LibraryDashboard() {
               </Text>
             ) : null}
             <Pressable
+              accessibilityRole="button"
               onPress={() => void updateDisplayName()}
               disabled={profileSaving}
               style={[
@@ -611,7 +628,9 @@ export default function LibraryDashboard() {
                 />
               </View>
               <View style={dashboardStyles.taskDetails}>
-                <Text style={bookStyles.bookTitle}>{item.task_title}</Text>
+                <Text numberOfLines={2} style={bookStyles.bookTitle}>
+                  {item.task_title}
+                </Text>
                 <Text style={bookStyles.author}>{item.reward_points} poin</Text>
                 <View style={dashboardStyles.taskStatus}>
                   <Ionicons
@@ -637,7 +656,12 @@ export default function LibraryDashboard() {
                 disabled={isBusy}
                 style={[
                   dashboardStyles.actionButton,
-                  { flex: 1, backgroundColor: colors.primary, opacity: isBusy ? 0.6 : 1 },
+                  {
+                    flex: 1,
+                    minWidth: 132,
+                    backgroundColor: colors.primary,
+                    opacity: isBusy ? 0.6 : 1,
+                  },
                 ]}
               >
                 <Ionicons
@@ -657,6 +681,7 @@ export default function LibraryDashboard() {
                   dashboardStyles.actionButton,
                   {
                     flex: 1,
+                    minWidth: 132,
                     backgroundColor: "#DC2626",
                     opacity: isBusy ? 0.6 : 1,
                   },

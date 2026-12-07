@@ -1,139 +1,149 @@
-
 import { StyleSheet } from "react-native";
 
 export const colors = {
-  background: "#EFF6FF",
-  header: "#DBEAFE",
+  background: "#F4F7FC",
+  header: "#EAF1FF",
   card: "#FFFFFF",
   primary: "#2563EB",
   primaryDark: "#1D4ED8",
-  title: "#1E3A8A",
-  text: "#475569",
-  border: "#DBEAFE",
+  title: "#16315C",
+  text: "#5B6B82",
+  border: "#E1E8F2",
   white: "#FFFFFF",
-  dark: "#0F172A",
+  dark: "#17243B",
+  success: "#15803D",
+  danger: "#DC2626",
 };
 
 export const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: colors.background,
-    padding: 16,
+    padding: 18,
   },
-
   header: {
-    backgroundColor: colors.header,
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 24,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 20,
+    borderRadius: 20,
+    marginBottom: 18,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.045,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
   },
-
   headerTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
   },
-
   smallText: {
     color: colors.primary,
-    fontSize: 12,
-    fontWeight: "bold",
-    letterSpacing: 2,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.8,
   },
-
   title: {
     color: colors.title,
-    fontSize: 26,
-    fontWeight: "bold",
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "800",
   },
-
   subtitle: {
     color: colors.text,
-    marginTop: 8,
+    marginTop: 6,
     fontSize: 14,
+    lineHeight: 20,
   },
-
   listContainer: {
-    marginBottom: 20,
+    marginBottom: 18,
   },
-
   sectionTitle: {
     color: colors.dark,
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 16,
+    fontSize: 19,
+    lineHeight: 25,
+    fontWeight: "700",
+    marginBottom: 12,
   },
-
   bookCard: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 18,
+    padding: 14,
     gap: 14,
-    marginBottom: 16,
+    marginBottom: 12,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.035,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
-
   iconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
+    width: 54,
+    height: 72,
+    borderRadius: 12,
     backgroundColor: colors.header,
     alignItems: "center",
     justifyContent: "center",
   },
-
   bookInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 4,
   },
-
   bookTitle: {
     color: colors.dark,
-    fontSize: 16,
-    fontWeight: "bold",
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
   },
-
   author: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 18,
   },
-
   category: {
     color: colors.text,
-    fontSize: 13,
+    fontSize: 12,
+    lineHeight: 17,
   },
-
   status: {
-    color: colors.primary,
-    fontSize: 13,
-    fontWeight: "bold",
+    color: colors.primaryDark,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "700",
   },
-
   button: {
+    minHeight: 48,
     backgroundColor: colors.primary,
-    padding: 14,
-    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 8,
   },
-
   buttonText: {
     color: colors.white,
     fontSize: 14,
-    fontWeight: "bold",
+    lineHeight: 19,
+    fontWeight: "700",
+    textAlign: "center",
   },
-
   totalText: {
     textAlign: "center",
-    marginTop: 15,
-    marginBottom: 10,
+    marginTop: 12,
+    marginBottom: 8,
     fontSize: 12,
+    lineHeight: 18,
     color: colors.text,
   },
 });

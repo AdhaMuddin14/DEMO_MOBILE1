@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -14,6 +15,25 @@ import {
 import { supabase } from "../../lib/supabase";
 import { colors } from "../../constants/styles";
 import { useAuth } from "../../contexts/AuthContext";
+
+function getAuthErrorMessage(error: unknown) {
+  if (error instanceof Error) {
+    const message = error.message.trim();
+    const normalizedMessage = message.toLowerCase();
+
+    if (
+      /failed to fetch|network request failed|networkerror|load failed|fetch failed|gagal mengambil/.test(
+        normalizedMessage,
+      )
+    ) {
+      return "Tidak dapat terhubung ke server autentikasi Supabase. Periksa koneksi internet, URL project Supabase di .env, dan status project.";
+    }
+
+    if (message) return message;
+  }
+
+  return "Permintaan autentikasi gagal. Coba lagi dan periksa koneksi internet.";
+}
 
 export default function LoginScreen() {
   const { authError } = useAuth();
@@ -64,16 +84,12 @@ export default function LoginScreen() {
           });
 
       if (result.error) {
-        setError(result.error.message);
+        setError(getAuthErrorMessage(result.error));
       } else if (isRegistering && !result.data.session) {
         setNotice("Pendaftaran berhasil. Periksa email untuk konfirmasi akun.");
       }
     } catch (authRequestError) {
-      setError(
-        authRequestError instanceof Error
-          ? authRequestError.message
-          : "Permintaan autentikasi gagal. Periksa koneksi internet.",
-      );
+      setError(getAuthErrorMessage(authRequestError));
     } finally {
       setLoading(false);
     }
@@ -81,115 +97,286 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={loginStyles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20 }}
+        contentContainerStyle={loginStyles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View
-          style={{
-            backgroundColor: colors.header,
-            borderRadius: 16,
-            padding: 18,
-            marginBottom: 20,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View>
-              <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700", letterSpacing: 2 }}>
+        <View style={loginStyles.container}>
+          <View style={loginStyles.brandCard}>
+            <View style={loginStyles.brandRow}>
+              <View style={loginStyles.brandIcon}>
+                <Ionicons name="library-outline" size={27} color={colors.primary} />
+              </View>
+              <View style={loginStyles.brandCopy}>
+                <Text style={loginStyles.brandName}>
                 BOOKLIST
-              </Text>
-              <Text style={{ color: colors.title, fontSize: 26, fontWeight: "800" }}>
-                Library Access
-              </Text>
+                </Text>
+                <Text style={loginStyles.brandTitle}>
+                  {isRegistering ? "Buat akun anggota" : "Selamat datang"}
+                </Text>
+              </View>
             </View>
-            <Ionicons name="library-outline" size={42} color={colors.primary} />
-          </View>
-          <Text style={{ color: colors.text, marginTop: 8 }}>
-            {isRegistering
-              ? "Daftar akun untuk mengelola koleksi buku."
-              : "Masuk untuk membuka dan mengelola koleksi buku."}
-          </Text>
-        </View>
-
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            padding: 18,
-            borderRadius: 16,
-            gap: 12,
-          }}
-        >
-          {isRegistering ? (
-            <TextInput
-              value={displayName}
-              onChangeText={setDisplayName}
-              placeholder="Nama Lengkap"
-              autoCapitalize="words"
-              editable={!loading}
-              style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, color: colors.dark }}
-            />
-          ) : null}
-
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="Email"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, color: colors.dark }}
-          />
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Password"
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!loading}
-            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, color: colors.dark }}
-          />
-
-          {authError ? (
-            <Text style={{ color: "#DC2626" }}>Gagal memulihkan sesi: {authError}</Text>
-          ) : null}
-          {error ? <Text style={{ color: "#DC2626" }}>{error}</Text> : null}
-          {notice ? <Text style={{ color: "#15803D" }}>{notice}</Text> : null}
-
-          <Pressable
-            onPress={handleAuth}
-            disabled={loading}
-            style={{ backgroundColor: colors.primary, padding: 15, borderRadius: 12, opacity: loading ? 0.6 : 1 }}
-          >
-            {loading ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text style={{ color: "white", textAlign: "center", fontWeight: "700" }}>
-                {isRegistering ? "Daftar" : "Masuk"}
-              </Text>
-            )}
-          </Pressable>
-
-          <Pressable
-            disabled={loading}
-            onPress={() => {
-              setIsRegistering((value) => !value);
-              setError("");
-              setNotice("");
-            }}
-          >
-            <Text style={{ color: colors.primary, textAlign: "center", fontWeight: "700" }}>
-              {isRegistering ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar"}
+            <Text style={loginStyles.subtitle}>
+              {isRegistering
+                ? "Daftar untuk menyimpan dan mengelola koleksi bacaan."
+                : "Masuk untuk melanjutkan aktivitas membaca."}
             </Text>
-          </Pressable>
+          </View>
+
+          <View style={loginStyles.formCard}>
+            <Text style={loginStyles.formTitle}>
+              {isRegistering ? "Daftar" : "Masuk"}
+            </Text>
+
+            {isRegistering ? (
+              <View style={loginStyles.inputRow}>
+                <Ionicons name="person-outline" size={19} color={colors.text} />
+                <TextInput
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  placeholder="Nama Lengkap"
+                  placeholderTextColor="#8794A8"
+                  autoCapitalize="words"
+                  editable={!loading}
+                  style={loginStyles.input}
+                />
+              </View>
+            ) : null}
+
+            <View style={loginStyles.inputRow}>
+              <Ionicons name="mail-outline" size={19} color={colors.text} />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Email"
+                placeholderTextColor="#8794A8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!loading}
+                style={loginStyles.input}
+              />
+            </View>
+
+            <View style={loginStyles.inputRow}>
+              <Ionicons name="lock-closed-outline" size={19} color={colors.text} />
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Password"
+                placeholderTextColor="#8794A8"
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!loading}
+                style={loginStyles.input}
+              />
+            </View>
+
+            {authError ? (
+              <Text accessibilityLiveRegion="polite" style={loginStyles.errorMessage}>
+                Gagal memulihkan sesi: {authError}
+              </Text>
+            ) : null}
+            {error ? (
+              <Text accessibilityLiveRegion="polite" style={loginStyles.errorMessage}>
+                {error}
+              </Text>
+            ) : null}
+            {notice ? (
+              <Text accessibilityLiveRegion="polite" style={loginStyles.successMessage}>
+                {notice}
+              </Text>
+            ) : null}
+
+            <Pressable
+              onPress={handleAuth}
+              disabled={loading}
+              style={[
+                loginStyles.submitButton,
+                loading && loginStyles.disabledButton,
+              ]}
+            >
+              {loading ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <>
+                  <Text style={loginStyles.submitText}>
+                    {isRegistering ? "Daftar" : "Masuk"}
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward-outline"
+                    size={19}
+                    color={colors.white}
+                  />
+                </>
+              )}
+            </Pressable>
+
+            <Pressable
+              disabled={loading}
+              onPress={() => {
+                setIsRegistering((value) => !value);
+                setError("");
+                setNotice("");
+              }}
+              style={loginStyles.switchButton}
+            >
+              <Text style={loginStyles.switchText}>
+                {isRegistering
+                  ? "Sudah punya akun? Masuk"
+                  : "Belum punya akun? Daftar"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const loginStyles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  container: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    gap: 14,
+  },
+  brandCard: {
+    padding: 20,
+    borderRadius: 22,
+    backgroundColor: colors.header,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  brandIcon: {
+    width: 54,
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 17,
+    backgroundColor: colors.card,
+  },
+  brandCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  brandName: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.8,
+  },
+  brandTitle: {
+    color: colors.title,
+    fontSize: 23,
+    lineHeight: 29,
+    fontWeight: "800",
+  },
+  subtitle: {
+    color: colors.text,
+    marginTop: 14,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  formCard: {
+    gap: 12,
+    padding: 20,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.045,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
+  },
+  formTitle: {
+    color: colors.dark,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  inputRow: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: "#F8FAFE",
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 12,
+    color: colors.dark,
+    fontSize: 14,
+  },
+  errorMessage: {
+    padding: 11,
+    borderRadius: 12,
+    color: colors.danger,
+    backgroundColor: "#FEF2F2",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  successMessage: {
+    padding: 11,
+    borderRadius: 12,
+    color: colors.success,
+    backgroundColor: "#F0FDF4",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  submitButton: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 4,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  submitText: {
+    color: colors.white,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  switchButton: {
+    minHeight: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  switchText: {
+    color: colors.primaryDark,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+});

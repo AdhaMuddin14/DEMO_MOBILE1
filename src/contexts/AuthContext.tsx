@@ -69,7 +69,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setRealtimeStatus("disconnected");
         setRealtimeRevision(0);
         setAuthError(
-          error instanceof Error ? error.message : "Gagal memulihkan sesi autentikasi.",
+          error instanceof Error
+            ? error.message
+            : "Gagal memulihkan sesi autentikasi.",
         );
         setLoading(false);
       });
