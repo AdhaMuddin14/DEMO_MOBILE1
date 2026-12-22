@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/api/users/{{irwand_id}}/collection"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+        "media_id": "{{media_id}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () {
+          pm.response.to.have.status(201);
+      });
+    language: text/javascript
+order: 13000

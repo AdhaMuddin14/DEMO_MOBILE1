@@ -1,0 +1,17 @@
+$kind: collection
+description: "Pengujian demo Modul 5 Web: autentikasi JWT (register/login/me/logout), protected route, otorisasi role (creator vs user), Creator Studio CRUD, dan upload cover (jpg/jpeg/png/webp maks 10 MB, URL publik via storage:link). Jalankan berurutan dari atas. Auth memakai inherit auth from parent: token diambil dari variabel collection {{token}} yang diisi otomatis oleh request login. Syarat: migrate:fresh --seed sudah jalan (Irwand creator id 1, Vio user id 2) dan php artisan storage:link sudah dibuat."
+variables:
+  base_url: http://127.0.0.1:8000
+  token: ""
+  creator_token: ""
+  user_token: ""
+  irwand_id: "1"
+  vio_id: "2"
+  media_id: ""
+  studio_media_id: ""
+auth:
+  - id: 4f1c8759-25f2-42d1-9d1b-35b599e9477e
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

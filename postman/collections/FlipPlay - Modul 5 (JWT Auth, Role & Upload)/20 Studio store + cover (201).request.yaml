@@ -1,0 +1,43 @@
+$kind: http-request
+url: "{{base_url}}/api/studio/media"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: title
+      value: Cover Test Studio
+    - type: text
+      key: type
+      value: anime
+    - type: text
+      key: genre
+      value: Action
+    - type: text
+      key: year
+      value: "2025"
+    - type: text
+      key: creator
+      value: Studio Demo
+    - type: text
+      key: episodes
+      value: "1"
+    - type: text
+      key: is_available
+      value: "1"
+    - type: file
+      key: cover
+      src: []
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () {
+          pm.response.to.have.status(201);
+      });
+      var json = pm.response.json();
+      pm.collectionVariables.set("studio_media_id", json.data.id);
+      pm.test("cover_url publik", function () {
+          pm.expect(json.data.cover_url).to.include("/storage/covers/");
+      });
+    language: text/javascript
+order: 20000

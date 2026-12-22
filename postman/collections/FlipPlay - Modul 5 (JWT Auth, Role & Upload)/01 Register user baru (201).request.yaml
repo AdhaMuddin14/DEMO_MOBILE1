@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+        "name": "User Demo",
+        "email": "demo@flipplay.test",
+        "password": "password123"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () {
+          pm.response.to.have.status(201);
+      });
+      pm.test("Role default user", function () {
+          pm.expect(pm.response.json().user.role).to.eql("user");
+      });
+    language: text/javascript
+order: 1000

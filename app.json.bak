@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "BOOKLIST",
+    "slug": "booklist-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/booklist-icon.png",
+    "scheme": "booklist",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/images/booklist-icon.png"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/booklist-icon.png",
+        "backgroundColor": "#F8F5F0"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/images/booklist-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Izinkan BOOKLIST memilih foto sampul buku dari galeri.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Izinkan BOOKLIST menggunakan kamera untuk demo akses perangkat.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan BOOKLIST mengakses lokasi saat aplikasi digunakan."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#315B4C",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 112
+        }
+      ],
+      "expo-secure-store",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

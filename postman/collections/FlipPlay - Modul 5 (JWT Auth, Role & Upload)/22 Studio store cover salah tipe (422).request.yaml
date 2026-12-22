@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{base_url}}/api/studio/media"
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: title
+      value: Cover Salah Tipe
+    - type: text
+      key: type
+      value: anime
+    - type: text
+      key: genre
+      value: Action
+    - type: text
+      key: year
+      value: "2025"
+    - type: text
+      key: cover
+      value: bukan-gambar
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 422", function () {
+          pm.response.to.have.status(422);
+      });
+      pm.test("Ada error cover", function () {
+          pm.expect(pm.response.json().errors.cover).to.exist;
+      });
+    language: text/javascript
+order: 22000

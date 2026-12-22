@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{base_url}}/api/media"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+        "title": "Test Media Modul 5",
+        "type": "anime",
+        "genre": "Action",
+        "year": 2025,
+        "creator": "Studio Demo",
+        "episodes": 12,
+        "is_available": true
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () {
+          pm.response.to.have.status(201);
+      });
+      var json = pm.response.json();
+      pm.collectionVariables.set("media_id", json.data.id);
+    language: text/javascript
+order: 10000

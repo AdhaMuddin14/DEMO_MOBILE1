@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{base_url}}/api/studio/media"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code harus 401\", function () {\r
+
+      \    pm.response.to.have.status(401);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Creator Studio menolak akses tanpa token\", function () {\r
+
+      \    const response = pm.response.json();\r
+
+      \    pm.expect(response.message).to.eql(\"Unauthenticated.\");\r
+
+      });"
+    language: text/javascript
+order: 30000

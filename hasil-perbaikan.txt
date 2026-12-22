@@ -1,0 +1,2288 @@
+﻿========== src\app\(app)\activity.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { SecureVaultDemo } from "../../components/SecureVaultDemo";
+import { styles as bookStyles, colors } from "../../constants/styles";
+import { useAuth } from "../../contexts/AuthContext";
+import { supabase } from "../../lib/supabase";
+import type { Database } from "../../types/database";
+
+type LibraryTask = Database["public"]["Tables"]["library_tasks"]["Row"];
+
+const dashboardStyles = StyleSheet.create({
+  content: {
+    width: "100%",
+    maxWidth: 900,
+    alignSelf: "center",
+    padding: 18,
+    paddingBottom: 112,
+    gap: 14,
+  },
+  header: {
+    marginBottom: 0,
+    gap: 12,
+  },
+  headerTitle: {
+    flexShrink: 1,
+  },
+  headerStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 24,
+    padding: 18,
+    paddingBottom: 112,
+    gap: 14,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.055,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  cardTitle: {
+    color: colors.dark,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  fieldLabel: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: -6,
+  },
+  input: {
+    minHeight: 50,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: colors.dark,
+    backgroundColor: colors.muted,
+  },
+  actionButton: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+  },
+  taskCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 21,
+    padding: 15,
+    gap: 12,
+    shadowColor: "#17243B",
+    shadowOpacity: 0.035,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  taskDetails: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  taskStatus: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  taskActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  logoutButton: {
+    alignSelf: "center",
+    minWidth: 160,
+    marginTop: 4,
+    marginBottom: 8,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+  },
+});
+
+export default function LibraryDashboard() {
+  const router = useRouter();
+  const { user, signOut, realtimeStatus, realtimeRevision } = useAuth();
+
+  const metadataDisplayName = user?.user_metadata?.display_name;
+  const currentDisplayName =
+    typeof metadataDisplayName === "string" && metadataDisplayName.trim()
+      ? metadataDisplayName
+      : "Anggota Perpustakaan";
+
+  const metadataRole = user?.user_metadata?.role;
+  const memberRole =
+    typeof metadataRole === "string" && metadataRole.trim()
+      ? metadataRole
+      : "Belum ditentukan";
+
+  const [tasks, setTasks] = useState<LibraryTask[]>([]);
+  const [profileName, setProfileName] = useState(
+    typeof metadataDisplayName === "string" ? metadataDisplayName : "",
+  );
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileNotice, setProfileNotice] = useState("");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [rewardPoints, setRewardPoints] = useState("100");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [mutatingTaskIds, setMutatingTaskIds] = useState<number[]>([]);
+  const [connectionStatus, setConnectionStatus] = useState(
+    "Memeriksa koneksi Supabase...",
+  );
+  const [error, setError] = useState("");
+
+  async function updateDisplayName() {
+    if (!user || profileSaving) return;
+
+    const cleanDisplayName = profileName.trim();
+
+    if (!cleanDisplayName) {
+      setProfileError("Nama pengguna tidak boleh kosong.");
+      setProfileNotice("");
+      return;
+    }
+
+    setProfileSaving(true);
+    setProfileError("");
+    setProfileNotice("");
+
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: {
+          ...user.user_metadata,
+          display_name: cleanDisplayName,
+        },
+      });
+
+      if (updateError) {
+        throw new Error(`Gagal memperbarui nama: ${updateError.message}`);
+      }
+
+      setProfileName(cleanDisplayName);
+      setProfileNotice("Nama pengguna berhasil diperbarui.");
+    } catch (updateError) {
+      setProfileError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Gagal memperbarui nama pengguna.",
+      );
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  const loadTasks = useCallback(
+    async (isRefresh = false) => {
+      if (!user) {
+        setTasks([]);
+        return;
+      }
+
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+
+      setError("");
+
+      try {
+        const { data, error: queryError } = await supabase
+          .from("library_tasks")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+
+        if (queryError) {
+          setConnectionStatus("Koneksi database gagal");
+          setError(`Gagal memuat tugas: ${queryError.message}`);
+        } else {
+          setConnectionStatus("Supabase terhubung");
+          setTasks(data ?? []);
+        }
+      } catch (loadError) {
+        setConnectionStatus("Koneksi Supabase gagal");
+        setError(
+          loadError instanceof Error
+            ? `Gagal memuat tugas: ${loadError.message}`
+            : "Gagal memuat daftar tugas dari Supabase.",
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [user],
+  );
+
+  useEffect(() => {
+    if (!user) return;
+
+    const timer = setTimeout(() => {
+      void loadTasks();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [loadTasks, user, realtimeRevision]);
+
+  async function addTask() {
+    if (!user || submitting) return;
+
+    const cleanTaskTitle = taskTitle.trim();
+    const points = Number.parseInt(rewardPoints, 10);
+
+    if (!cleanTaskTitle || !Number.isFinite(points) || points < 0) {
+      setError("Judul tugas dan reward poin wajib valid.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+
+    const optimisticTask: LibraryTask = {
+      id: -Date.now(),
+      user_id: user.id,
+      task_title: cleanTaskTitle,
+      reward_points: points,
+      status: "pending",
+      created_at: new Date().toISOString(),
+    };
+
+    setTasks((current) => [optimisticTask, ...current]);
+    setTaskTitle("");
+
+    try {
+      const { data, error: insertError } = await supabase
+        .from("library_tasks")
+        .insert({
+          user_id: user.id,
+          task_title: cleanTaskTitle,
+          reward_points: points,
+          status: "pending",
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        throw new Error(`Gagal menambahkan tugas: ${insertError.message}`);
+      }
+
+      setTasks((current) => [
+        data,
+        ...current.filter((item) => item.id !== optimisticTask.id),
+      ]);
+    } catch (insertError) {
+      setTasks((current) =>
+        current.filter((item) => item.id !== optimisticTask.id),
+      );
+
+      setTaskTitle(cleanTaskTitle);
+
+      setError(
+        insertError instanceof Error
+          ? insertError.message
+          : "Gagal menambahkan tugas.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function toggleTask(task: LibraryTask) {
+    if (!user || mutatingTaskIds.includes(task.id)) return;
+
+    setMutatingTaskIds((current) => [...current, task.id]);
+
+    const nextStatus = task.status === "pending" ? "completed" : "pending";
+
+    setTasks((current) =>
+      current.map((item) =>
+        item.id === task.id ? { ...item, status: nextStatus } : item,
+      ),
+    );
+
+    try {
+      const { error: updateError } = await supabase
+        .from("library_tasks")
+        .update({ status: nextStatus })
+        .eq("id", task.id)
+        .eq("user_id", user.id)
+        .select("id")
+        .single();
+
+      if (updateError) {
+        throw new Error(`Gagal mengubah status tugas: ${updateError.message}`);
+      }
+    } catch (updateError) {
+      setTasks((current) =>
+        current.map((item) =>
+          item.id === task.id ? { ...item, status: task.status } : item,
+        ),
+      );
+
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Gagal mengubah status tugas.",
+      );
+    } finally {
+      setMutatingTaskIds((current) => current.filter((id) => id !== task.id));
+    }
+  }
+
+  async function deleteTask(task: LibraryTask) {
+    if (!user || mutatingTaskIds.includes(task.id)) return;
+
+    setMutatingTaskIds((current) => [...current, task.id]);
+
+    const previous = tasks;
+
+    setTasks((current) => current.filter((item) => item.id !== task.id));
+
+    try {
+      const { error: deleteError } = await supabase
+        .from("library_tasks")
+        .delete()
+        .eq("id", task.id)
+        .eq("user_id", user.id)
+        .select("id")
+        .single();
+
+      if (deleteError) {
+        throw new Error(`Gagal menghapus tugas: ${deleteError.message}`);
+      }
+    } catch (deleteError) {
+      setTasks(previous);
+
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Gagal menghapus tugas.",
+      );
+    } finally {
+      setMutatingTaskIds((current) => current.filter((id) => id !== task.id));
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+    } catch (signOutError) {
+      setError(
+        signOutError instanceof Error
+          ? signOutError.message
+          : "Logout gagal. Silakan coba lagi.",
+      );
+    }
+  }
+
+  return (
+    <FlatList
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={dashboardStyles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void loadTasks(true)}
+        />
+      }
+      data={tasks}
+      keyExtractor={(item) => String(item.id)}
+      ListHeaderComponent={
+        <View style={{ gap: 12 }}>
+          <View style={[bookStyles.header, dashboardStyles.header]}>
+            <View style={bookStyles.headerTop}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={bookStyles.smallText}>BOOKLIST</Text>
+                <Text style={[bookStyles.title, dashboardStyles.headerTitle]}>
+                  Dashboard Koleksi
+                </Text>
+              </View>
+
+              <Ionicons
+                name="library-outline"
+                size={42}
+                color={colors.primary}
+              />
+            </View>
+
+            <Text style={bookStyles.subtitle}>Halo, {currentDisplayName}</Text>
+
+            <View style={dashboardStyles.headerStatus}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  flexShrink: 1,
+                }}
+              >
+                <Ionicons
+                  name={
+                    connectionStatus.toLowerCase().includes("gagal")
+                      ? "cloud-offline-outline"
+                      : "cloud-done-outline"
+                  }
+                  size={18}
+                  color={
+                    connectionStatus.toLowerCase().includes("gagal")
+                      ? "#B91C1C"
+                      : colors.primary
+                  }
+                />
+
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: connectionStatus.toLowerCase().includes("gagal")
+                      ? "#B91C1C"
+                      : colors.primary,
+                    fontSize: 13,
+                    fontWeight: "600",
+                    flexShrink: 1,
+                  }}
+                >
+                  {connectionStatus}
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: colors.card,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                }}
+              >
+                <Ionicons
+                  name="radio-outline"
+                  size={16}
+                  color={
+                    realtimeStatus === "connected"
+                      ? "#15803D"
+                      : realtimeStatus === "connecting"
+                        ? colors.primary
+                        : "#B91C1C"
+                  }
+                />
+
+                <Text
+                  style={{
+                    color:
+                      realtimeStatus === "connected"
+                        ? "#15803D"
+                        : realtimeStatus === "connecting"
+                          ? colors.primary
+                          : "#B91C1C",
+                    fontSize: 12,
+                    fontWeight: "700",
+                  }}
+                >
+                  {realtimeStatus === "connected"
+                    ? "Realtime aktif"
+                    : realtimeStatus === "connecting"
+                      ? "Realtime menyambung"
+                      : "Realtime terputus"}
+                </Text>
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Uji koneksi dan muat ulang data Supabase"
+                onPress={() => void loadTasks()}
+                disabled={loading}
+                style={[
+                  bookStyles.button,
+                  {
+                    minHeight: 40,
+                    marginBottom: 0,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    opacity: loading ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="cloud-download-outline"
+                  size={17}
+                  color={colors.white}
+                />
+                <Text style={bookStyles.buttonText}>Uji Koneksi</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={dashboardStyles.card}>
+            <Text style={[bookStyles.sectionTitle, { marginBottom: 0 }]}>
+              Profil Anggota
+            </Text>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              <Ionicons name="mail-outline" size={20} color={colors.primary} />
+              <Text style={[bookStyles.author, { flex: 1 }]}>
+                {user?.email ?? "Email tidak tersedia"}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              <Ionicons
+                name="ribbon-outline"
+                size={20}
+                color={colors.primary}
+              />
+              <Text style={[bookStyles.author, { flex: 1 }]}>
+                Peran Anggota: {memberRole}
+              </Text>
+            </View>
+
+            <Text style={dashboardStyles.fieldLabel}>Nama Pengguna</Text>
+
+            <TextInput
+              value={profileName}
+              onChangeText={setProfileName}
+              placeholder="Masukkan nama pengguna"
+              autoCapitalize="words"
+              editable={!profileSaving}
+              style={dashboardStyles.input}
+            />
+
+            {profileError ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: "#DC2626" }}
+              >
+                {profileError}
+              </Text>
+            ) : null}
+
+            {profileNotice ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: "#15803D" }}
+              >
+                {profileNotice}
+              </Text>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void updateDisplayName()}
+              disabled={profileSaving}
+              style={[
+                bookStyles.button,
+                {
+                  marginBottom: 0,
+                  opacity: profileSaving ? 0.6 : 1,
+                },
+              ]}
+            >
+              {profileSaving ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={colors.white}
+                />
+              )}
+
+              <Text style={bookStyles.buttonText}>
+                {profileSaving ? "Menyimpan..." : "Perbarui Nama"}
+              </Text>
+            </Pressable>
+          </View>
+
+          <SecureVaultDemo />
+
+          {/* Tombol menuju halaman Device Access */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Buka halaman Device Access"
+            onPress={() => router.push("/device-access")}
+            style={[
+              bookStyles.button,
+              {
+                marginBottom: 0,
+                minHeight: 52,
+                backgroundColor: colors.primary,
+              },
+            ]}
+          >
+            <Ionicons
+              name="phone-portrait-outline"
+              size={20}
+              color={colors.white}
+            />
+            <Text style={bookStyles.buttonText}>Buka Device Access</Text>
+            <Ionicons
+              name="chevron-forward-outline"
+              size={18}
+              color={colors.white}
+            />
+          </Pressable>
+
+          <View style={dashboardStyles.card}>
+            <Text style={[bookStyles.sectionTitle, { marginBottom: 0 }]}>
+              Tambah Tugas
+            </Text>
+
+            <Text style={dashboardStyles.fieldLabel}>Judul Tugas</Text>
+
+            <TextInput
+              value={taskTitle}
+              onChangeText={setTaskTitle}
+              placeholder="Masukkan judul tugas"
+              editable={!submitting}
+              style={dashboardStyles.input}
+            />
+
+            <Text style={dashboardStyles.fieldLabel}>Poin</Text>
+
+            <TextInput
+              value={rewardPoints}
+              onChangeText={setRewardPoints}
+              placeholder="Contoh: 100"
+              keyboardType="number-pad"
+              editable={!submitting}
+              style={dashboardStyles.input}
+            />
+
+            <Pressable
+              onPress={() => void addTask()}
+              disabled={submitting}
+              style={[
+                bookStyles.button,
+                {
+                  marginBottom: 0,
+                  opacity: submitting ? 0.6 : 1,
+                },
+              ]}
+            >
+              {submitting ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Ionicons
+                  name="add-circle-outline"
+                  size={20}
+                  color={colors.white}
+                />
+              )}
+
+              <Text style={bookStyles.buttonText}>
+                {submitting ? "Menambahkan..." : "Tambah Tugas"}
+              </Text>
+            </Pressable>
+          </View>
+
+          <Text style={[bookStyles.sectionTitle, { marginBottom: 0 }]}>
+            Daftar Tugas Koleksi
+          </Text>
+
+          {error ? (
+            <Text accessibilityLiveRegion="polite" style={{ color: "#DC2626" }}>
+              {error}
+            </Text>
+          ) : null}
+
+          {loading ? <ActivityIndicator color={colors.primary} /> : null}
+        </View>
+      }
+      renderItem={({ item }) => {
+        const isCompleted = item.status === "completed";
+        const isBusy = item.id < 0 || mutatingTaskIds.includes(item.id);
+
+        return (
+          <View
+            style={[
+              dashboardStyles.taskCard,
+              {
+                borderLeftWidth: 4,
+                borderLeftColor: isCompleted ? "#16A34A" : colors.primary,
+              },
+            ]}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 14,
+              }}
+            >
+              <View
+                style={[
+                  bookStyles.iconBox,
+                  {
+                    width: 56,
+                    height: 56,
+                    backgroundColor: isCompleted ? "#DCFCE7" : colors.header,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={
+                    isCompleted ? "checkmark-circle-outline" : "book-outline"
+                  }
+                  size={30}
+                  color={isCompleted ? "#16A34A" : colors.primary}
+                />
+              </View>
+
+              <View style={dashboardStyles.taskDetails}>
+                <Text numberOfLines={2} style={bookStyles.bookTitle}>
+                  {item.task_title}
+                </Text>
+
+                <Text style={bookStyles.author}>{item.reward_points} poin</Text>
+
+                <View style={dashboardStyles.taskStatus}>
+                  <Ionicons
+                    name={isCompleted ? "checkmark-circle" : "time-outline"}
+                    size={15}
+                    color={isCompleted ? "#15803D" : colors.primary}
+                  />
+
+                  <Text
+                    style={[
+                      bookStyles.status,
+                      {
+                        color: isCompleted ? "#15803D" : colors.primary,
+                      },
+                    ]}
+                  >
+                    {isCompleted ? "Selesai" : "Belum selesai"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={dashboardStyles.taskActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void toggleTask(item)}
+                disabled={isBusy}
+                style={[
+                  dashboardStyles.actionButton,
+                  {
+                    flex: 1,
+                    minWidth: 132,
+                    backgroundColor: colors.primary,
+                    opacity: isBusy ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={
+                    isCompleted ? "refresh-outline" : "checkmark-circle-outline"
+                  }
+                  size={18}
+                  color={colors.white}
+                />
+
+                <Text
+                  style={[
+                    bookStyles.buttonText,
+                    { fontSize: 13, flexShrink: 1 },
+                  ]}
+                >
+                  {isCompleted ? "Buka Lagi" : "Tandai Selesai"}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void deleteTask(item)}
+                disabled={isBusy}
+                style={[
+                  dashboardStyles.actionButton,
+                  {
+                    flex: 1,
+                    minWidth: 132,
+                    backgroundColor: "#DC2626",
+                    opacity: isBusy ? 0.6 : 1,
+                  },
+                ]}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.white} />
+                <Text style={[bookStyles.buttonText, { fontSize: 13 }]}>
+                  Hapus
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        );
+      }}
+      ListEmptyComponent={
+        !loading && !error ? (
+          <View
+            style={[
+              dashboardStyles.card,
+              {
+                alignItems: "center",
+                paddingVertical: 24,
+              },
+            ]}
+          >
+            <Ionicons name="library-outline" size={34} color={colors.primary} />
+            <Text style={{ color: colors.text, textAlign: "center" }}>
+              Belum ada tugas koleksi.
+            </Text>
+          </View>
+        ) : undefined
+      }
+      ListFooterComponent={
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void handleSignOut()}
+          style={dashboardStyles.logoutButton}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Ionicons name="log-out-outline" size={19} color={colors.primary} />
+            <Text
+              style={{
+                color: colors.primary,
+                textAlign: "center",
+                fontWeight: "700",
+              }}
+            >
+              Keluar
+            </Text>
+          </View>
+        </Pressable>
+      }
+    />
+  );
+}
+
+
+========== src\app\(app)\profile.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+import { SecureVaultDemo } from "../../components/SecureVaultDemo";
+import { colors } from "../../constants/styles";
+import { useAuth } from "../../contexts/AuthContext";
+
+export default function ProfileScreen(){const {user,signOut}=useAuth();const [busy,setBusy]=useState(false);const display=user?.user_metadata?.display_name;const name=typeof display==="string"&&display.trim()?display:"Anggota BOOKLIST";async function logout(){if(busy)return;setBusy(true);try{await signOut();}catch(e){Alert.alert("Gagal keluar",e instanceof Error?e.message:"Silakan coba lagi.");}finally{setBusy(false);}}return <SafeAreaView style={s.screen} edges={["top"]}><ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>AKUN PEMBACA</Text><Text style={s.title}>Profil</Text><View style={s.profileCard}><View style={s.avatar}><Ionicons name="person" size={30} color={colors.primary}/></View><Text style={s.name}>{name}</Text><Text style={s.email}>{user?.email??"Email tidak tersedia"}</Text><View style={s.member}><Ionicons name="ribbon-outline" size={15} color={colors.primary}/><Text style={s.memberText}>Anggota BOOKLIST</Text></View></View><Text style={s.section}>Pengaturan & keamanan</Text><Pressable style={s.link} onPress={()=>router.push("/(app)/device-access")}><View style={[s.linkIcon,{backgroundColor:"#E9F0EA"}]}><Ionicons name="phone-portrait-outline" size={20} color={colors.primary}/></View><View style={{flex:1}}><Text style={s.linkTitle}>Akses perangkat</Text><Text style={s.linkCaption}>Kelola dokumen, foto, dan sensor</Text></View><Ionicons name="chevron-forward" size={18} color={colors.text}/></Pressable><View style={{marginTop:14}}><SecureVaultDemo/></View><Pressable style={s.logout} onPress={()=>void logout()} disabled={busy}>{busy?<ActivityIndicator color={colors.danger}/>:<><Ionicons name="log-out-outline" size={19} color={colors.danger}/><Text style={s.logoutText}>Keluar dari akun</Text></>}</Pressable><Text style={s.version}>BOOKLIST Â· Ruang baca digital</Text></ScrollView></SafeAreaView>}
+const s=StyleSheet.create({screen:{flex:1,backgroundColor:colors.background},content:{padding:18,paddingTop:12,paddingBottom:115},eyebrow:{fontSize:9,fontWeight:"900",letterSpacing:1.8,color:colors.accent},title:{fontSize:27,fontWeight:"900",color:colors.title,marginTop:5,marginBottom:16},profileCard:{backgroundColor:colors.primary,borderRadius:23,padding:22,alignItems:"center"},avatar:{width:66,height:66,borderRadius:23,backgroundColor:colors.white,alignItems:"center",justifyContent:"center",marginBottom:11},name:{fontSize:18,fontWeight:"900",color:colors.white},email:{fontSize:12,color:"#DDE8E0",marginTop:4},member:{marginTop:12,backgroundColor:"#FFFFFF20",borderRadius:12,paddingHorizontal:11,paddingVertical:7,flexDirection:"row",alignItems:"center",gap:6},memberText:{fontSize:10,fontWeight:"800",color:colors.white},section:{fontSize:16,fontWeight:"900",color:colors.title,marginTop:22,marginBottom:10},link:{backgroundColor:colors.card,borderWidth:1,borderColor:colors.border,borderRadius:17,padding:13,flexDirection:"row",alignItems:"center",gap:12},linkIcon:{width:43,height:43,borderRadius:14,alignItems:"center",justifyContent:"center"},linkTitle:{fontSize:13,fontWeight:"800",color:colors.title},linkCaption:{fontSize:10,color:colors.text,marginTop:3},logout:{height:50,borderWidth:1,borderColor:"#E9CFCB",backgroundColor:"#FFF9F7",borderRadius:15,marginTop:20,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:9},logoutText:{fontSize:12,fontWeight:"800",color:colors.danger},version:{fontSize:10,color:colors.text,textAlign:"center",marginTop:18}});
+
+
+========== src\app\(app)\device-access.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { BookDeviceAccessPanel } from "../../components/BookDeviceAccessPanel";
+import { BookDeviceSensorsPanel } from "../../components/BookDeviceSensorsPanel";
+import { colors } from "../../constants/styles";
+
+export default function DeviceAccessScreen(){return <SafeAreaView style={s.screen} edges={["top"]}><ScrollView contentContainerStyle={s.content}><Text style={s.eyebrow}>FITUR PERANGKAT</Text><Text style={s.title}>Pusat perangkat</Text><Text style={s.caption}>Hubungkan pengalaman membaca dengan fitur perangkatmu.</Text><View style={s.banner}><View style={s.bannerIcon}><Ionicons name="phone-portrait" size={24} color={colors.white}/></View><View style={{flex:1}}><Text style={s.bannerTitle}>Device toolkit</Text><Text style={s.bannerText}>Akses berkas, media, kamera, dan sensor yang tersedia.</Text></View></View><Text style={s.section}>Dokumen & media</Text><BookDeviceAccessPanel/><Text style={s.section}>Sensor perangkat</Text><BookDeviceSensorsPanel/><View style={{height:100}}/></ScrollView></SafeAreaView>}
+const s=StyleSheet.create({screen:{flex:1,backgroundColor:colors.background},content:{padding:18,paddingTop:12,gap:9},eyebrow:{fontSize:9,fontWeight:"900",letterSpacing:1.8,color:colors.accent},title:{fontSize:27,fontWeight:"900",color:colors.title,marginTop:5},caption:{fontSize:12,lineHeight:18,color:colors.text},banner:{marginTop:10,backgroundColor:colors.primary,borderRadius:20,padding:16,flexDirection:"row",alignItems:"center",gap:12},bannerIcon:{width:46,height:46,borderRadius:15,backgroundColor:"#FFFFFF24",alignItems:"center",justifyContent:"center"},bannerTitle:{fontSize:14,fontWeight:"900",color:colors.white},bannerText:{fontSize:10,lineHeight:15,color:"#DDE8E0",marginTop:3},section:{fontSize:16,fontWeight:"900",color:colors.title,marginTop:16,marginBottom:2}});
+
+
+========== src\app\(app)\_layout.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import { StyleSheet, View } from "react-native";
+import { colors } from "../../constants/styles";
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function TabIcon({ focused, active, inactive }: { focused: boolean; active: IconName; inactive: IconName }) {
+  return (
+    <View style={[s.iconWrap, focused && s.iconWrapActive]}>
+      <Ionicons name={focused ? active : inactive} size={21} color={focused ? colors.white : colors.text} />
+    </View>
+  );
+}
+
+export default function AppLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primaryDark,
+        tabBarInactiveTintColor: colors.text,
+        tabBarHideOnKeyboard: true,
+        tabBarStyle: s.bar,
+        tabBarItemStyle: s.item,
+        tabBarLabelStyle: s.label,
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: "Beranda", tabBarIcon: ({ focused }) => <TabIcon focused={focused} active="home" inactive="home-outline" /> }} />
+      <Tabs.Screen name="activity" options={{ title: "Aktivitas", tabBarIcon: ({ focused }) => <TabIcon focused={focused} active="checkbox" inactive="checkbox-outline" /> }} />
+      <Tabs.Screen name="favorites" options={{ title: "Favorit", tabBarIcon: ({ focused }) => <TabIcon focused={focused} active="heart" inactive="heart-outline" /> }} />
+      <Tabs.Screen name="device-access" options={{ title: "Perangkat", tabBarIcon: ({ focused }) => <TabIcon focused={focused} active="phone-portrait" inactive="phone-portrait-outline" /> }} />
+      <Tabs.Screen name="profile" options={{ title: "Profil", tabBarIcon: ({ focused }) => <TabIcon focused={focused} active="person" inactive="person-outline" /> }} />
+      <Tabs.Screen name="search" options={{ href: null }} />
+    </Tabs>
+  );
+}
+
+const s = StyleSheet.create({
+  bar: {
+    position: "absolute", left: 14, right: 14, bottom: 12, height: 72,
+    borderRadius: 23, backgroundColor: colors.card, borderTopWidth: 0,
+    paddingTop: 7, paddingBottom: 7, elevation: 12,
+    shadowColor: "#20382F", shadowOpacity: 0.12, shadowRadius: 18,
+    shadowOffset: { width: 0, height: 7 },
+  },
+  item: { paddingVertical: 1 },
+  label: { fontSize: 10, fontWeight: "700", marginTop: 1 },
+  iconWrap: { width: 38, height: 32, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  iconWrapActive: { backgroundColor: colors.primary },
+});
+
+
+========== src\app\(app)\index.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import BookCover from "../../components/BookCover";
+import { colors } from "../../constants/styles";
+import { useAuth } from "../../contexts/AuthContext";
+import { fetchBooks } from "../../services/bookService";
+import {
+  getFavoriteBooks,
+  toggleFavoriteBook,
+} from "../../services/favoriteBookService";
+import type { Book } from "../../types/book";
+
+export default function BookHomeScreen() {
+  const { user } = useAuth();
+
+  const nameValue = user?.user_metadata?.display_name;
+  const name =
+    typeof nameValue === "string" && nameValue.trim()
+      ? nameValue.trim().split(" ")[0]
+      : "Pembaca";
+
+  const [books, setBooks] = useState<Book[]>([]);
+  const [favorites, setFavorites] = useState<Book[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  // Memuat data ketika pengguna melakukan refresh atau mencoba kembali.
+  const load = useCallback(async (refresh = false) => {
+    if (refresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
+    setError("");
+
+    try {
+      const [bookData, favoriteData] = await Promise.all([
+        fetchBooks(),
+        getFavoriteBooks(),
+      ]);
+
+      setBooks(bookData);
+      setFavorites(favoriteData);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Buku gagal dimuat. Periksa koneksi internet.",
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Memuat data awal tanpa memanggil setState secara sinkron di effect.
+  useEffect(() => {
+    let active = true;
+
+    async function initialize() {
+      try {
+        const [bookData, favoriteData] = await Promise.all([
+          fetchBooks(),
+          getFavoriteBooks(),
+        ]);
+
+        if (active) {
+          setBooks(bookData);
+          setFavorites(favoriteData);
+        }
+      } catch (e) {
+        if (active) {
+          setError(
+            e instanceof Error
+              ? e.message
+              : "Buku gagal dimuat. Periksa koneksi internet.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void initialize();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const openDetail = (book: Book) =>
+    router.push({
+      pathname: "/detail",
+      params: {
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        category: book.category,
+        year: String(book.year),
+        availability: book.availability,
+        coverUrl: book.coverUrl ?? "",
+      },
+    });
+
+  const featured = books[0];
+
+  async function onFavorite(book: Book) {
+    try {
+      const next = await toggleFavoriteBook(book);
+      setFavorites(next);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal memperbarui buku favorit.",
+      );
+    }
+  }
+
+  return (
+    <SafeAreaView style={s.screen} edges={["top"]}>
+      <FlatList
+        data={books.slice(1)}
+        keyExtractor={(item) => item.id}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void load(true)}
+            tintColor={colors.primary}
+          />
+        }
+        contentContainerStyle={s.listContent}
+        ListHeaderComponent={
+          <>
+            <View style={s.topbar}>
+              <View>
+                <Text style={s.eyebrow}>RUANG BACA DIGITAL</Text>
+                <Text style={s.brand}>BOOKLIST</Text>
+              </View>
+
+              <Pressable
+                style={s.avatar}
+                onPress={() => router.push("/(app)/profile")}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={21}
+                  color={colors.primary}
+                />
+              </Pressable>
+            </View>
+
+            <Text style={s.greeting}>Halo, {name} ðŸ‘‹</Text>
+            <Text style={s.subGreeting}>
+              Temukan bacaan berikutnya yang ingin kamu jelajahi.
+            </Text>
+
+            <Pressable
+              onPress={() => router.push("/(app)/search")}
+              style={s.searchBox}
+            >
+              <Ionicons name="search-outline" size={20} color={colors.text} />
+              <Text style={s.searchPlaceholder}>
+                Cari judul, penulis, atau kategori...
+              </Text>
+              <Ionicons
+                name="options-outline"
+                size={19}
+                color={colors.primary}
+              />
+            </Pressable>
+
+            <View style={s.statsRow}>
+              <View style={s.statCard}>
+                <View style={[s.statIcon, { backgroundColor: "#E7EFE9" }]}>
+                  <Ionicons
+                    name="library-outline"
+                    size={19}
+                    color={colors.primary}
+                  />
+                </View>
+                <Text style={s.statValue}>{books.length}</Text>
+                <Text style={s.statLabel}>Buku ditemukan</Text>
+              </View>
+
+              <View style={s.statCard}>
+                <View style={[s.statIcon, { backgroundColor: "#F8EDE8" }]}>
+                  <Ionicons name="heart-outline" size={19} color="#B85D55" />
+                </View>
+                <Text style={s.statValue}>{favorites.length}</Text>
+                <Text style={s.statLabel}>Buku favorit</Text>
+              </View>
+            </View>
+
+            <View style={s.sectionHead}>
+              <View>
+                <Text style={s.sectionTitle}>Rekomendasi pilihan</Text>
+                <Text style={s.sectionCaption}>
+                  Pilihan bacaan untuk memulai hari
+                </Text>
+              </View>
+              <Ionicons
+                name="sparkles-outline"
+                size={21}
+                color={colors.accent}
+              />
+            </View>
+
+            {loading && !featured ? (
+              <View style={s.loading}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={s.muted}>Menyiapkan koleksi buku...</Text>
+              </View>
+            ) : null}
+
+            {error ? (
+              <View style={s.errorBox}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={22}
+                  color={colors.danger}
+                />
+                <Text style={s.errorText}>{error}</Text>
+                <Pressable onPress={() => void load()}>
+                  <Text style={s.retry}>Coba lagi</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {featured ? (
+              <Pressable
+                onPress={() => openDetail(featured)}
+                style={s.featured}
+              >
+                <View style={s.featuredCopy}>
+                  <Text style={s.featuredTag}>PILIHAN HARI INI</Text>
+                  <Text style={s.featuredTitle} numberOfLines={3}>
+                    {featured.title}
+                  </Text>
+                  <Text style={s.featuredAuthor} numberOfLines={1}>
+                    {featured.author}
+                  </Text>
+                  <View style={s.readButton}>
+                    <Text style={s.readButtonText}>Lihat buku</Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={15}
+                      color={colors.white}
+                    />
+                  </View>
+                </View>
+                <BookCover uri={featured.coverUrl} large />
+              </Pressable>
+            ) : null}
+
+            <View style={s.sectionHead}>
+              <View>
+                <Text style={s.sectionTitle}>Jelajahi koleksi</Text>
+                <Text style={s.sectionCaption}>
+                  Buku yang tersedia dari Open Library
+                </Text>
+              </View>
+              <Pressable onPress={() => router.push("/(app)/search")}>
+                <Text style={s.seeAll}>Lihat semua</Text>
+              </Pressable>
+            </View>
+          </>
+        }
+        renderItem={({ item }) => (
+          <BookRow
+            book={item}
+            favorite={favorites.some((f) => f.id === item.id)}
+            onOpen={() => openDetail(item)}
+            onFavorite={() => void onFavorite(item)}
+          />
+        )}
+        ListEmptyComponent={
+          !loading && !error ? (
+            <Text style={s.muted}>Belum ada buku yang bisa ditampilkan.</Text>
+          ) : undefined
+        }
+        ListFooterComponent={<View style={{ height: 100 }} />}
+      />
+    </SafeAreaView>
+  );
+}
+
+export function BookRow({
+  book,
+  favorite,
+  onOpen,
+  onFavorite,
+}: {
+  book: Book;
+  favorite: boolean;
+  onOpen: () => void;
+  onFavorite: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onOpen}
+      style={({ pressed }) => [s.bookRow, pressed && { opacity: 0.86 }]}
+    >
+      <BookCover uri={book.coverUrl} />
+
+      <View style={s.bookCopy}>
+        <Text style={s.bookTitle} numberOfLines={2}>
+          {book.title}
+        </Text>
+        <Text style={s.bookAuthor} numberOfLines={1}>
+          {book.author}
+        </Text>
+        <Text style={s.bookMeta} numberOfLines={1}>
+          {book.category} Â· {book.year || "Tahun tidak diketahui"}
+        </Text>
+        <View style={s.availability}>
+          <View style={s.dot} />
+          <Text style={s.availabilityText}>{book.availability}</Text>
+        </View>
+      </View>
+
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation();
+          onFavorite();
+        }}
+        hitSlop={10}
+        style={s.heart}
+      >
+        <Ionicons
+          name={favorite ? "heart" : "heart-outline"}
+          size={21}
+          color={favorite ? "#B85D55" : colors.text}
+        />
+      </Pressable>
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  listContent: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+  topbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  eyebrow: {
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 2,
+    color: colors.accent,
+  },
+  brand: {
+    fontSize: 25,
+    fontWeight: "900",
+    letterSpacing: -1,
+    color: colors.title,
+    marginTop: 2,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  greeting: {
+    fontSize: 24,
+    fontWeight: "900",
+    letterSpacing: -0.7,
+    color: colors.title,
+    marginTop: 22,
+  },
+  subGreeting: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.text,
+    marginTop: 5,
+  },
+  searchBox: {
+    height: 54,
+    marginTop: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 17,
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  searchPlaceholder: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.text,
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: 11,
+    marginTop: 16,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 13,
+  },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statValue: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: colors.title,
+    marginTop: 8,
+  },
+  statLabel: {
+    fontSize: 11,
+    color: colors.text,
+    marginTop: 1,
+  },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 25,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    color: colors.title,
+  },
+  sectionCaption: {
+    fontSize: 11,
+    color: colors.text,
+    marginTop: 3,
+  },
+  featured: {
+    backgroundColor: colors.primary,
+    borderRadius: 23,
+    padding: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    overflow: "hidden",
+  },
+  featuredCopy: { flex: 1 },
+  featuredTag: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+    color: "#D5E4D9",
+  },
+  featuredTitle: {
+    fontSize: 19,
+    lineHeight: 24,
+    fontWeight: "900",
+    color: colors.white,
+    marginTop: 8,
+  },
+  featuredAuthor: {
+    fontSize: 11,
+    color: "#DCE8DF",
+    marginTop: 5,
+  },
+  readButton: {
+    marginTop: 14,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "#FFFFFF22",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  readButtonText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.white,
+  },
+  seeAll: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.primary,
+  },
+  bookRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    padding: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    marginBottom: 10,
+  },
+  bookCopy: { flex: 1, minWidth: 0 },
+  bookTitle: {
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: "800",
+    color: colors.title,
+  },
+  bookAuthor: {
+    fontSize: 11,
+    color: colors.text,
+    marginTop: 4,
+  },
+  bookMeta: {
+    fontSize: 10,
+    color: colors.text,
+    marginTop: 4,
+  },
+  availability: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 7,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.success,
+  },
+  availabilityText: {
+    fontSize: 10,
+    color: colors.success,
+    fontWeight: "700",
+  },
+  heart: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  loading: {
+    padding: 28,
+    alignItems: "center",
+    gap: 10,
+  },
+  muted: {
+    fontSize: 12,
+    color: colors.text,
+    textAlign: "center",
+    padding: 16,
+  },
+  errorBox: {
+    padding: 16,
+    backgroundColor: "#FCEFEB",
+    borderRadius: 16,
+    alignItems: "center",
+    gap: 7,
+  },
+  errorText: {
+    fontSize: 12,
+    color: colors.danger,
+    textAlign: "center",
+  },
+  retry: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.primary,
+  },
+});
+
+
+========== src\app\detail.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors } from "../constants/styles";
+
+function first(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] : value; }
+export default function Detail() {
+ const router=useRouter(); const p=useLocalSearchParams<{title?:string|string[];author?:string|string[];category?:string|string[];year?:string|string[];availability?:string|string[];coverUrl?:string|string[]}>();
+ const title=first(p.title)??"Detail Buku"; const cover=first(p.coverUrl);
+ return <SafeAreaView style={s.screen} edges={["top"]}><ScrollView contentContainerStyle={s.content}><Pressable onPress={()=>router.canGoBack()?router.back():router.replace("/(app)")} style={s.back}><Ionicons name="arrow-back" size={20} color={colors.title}/><Text style={s.backText}>Kembali</Text></Pressable><View style={s.hero}><View style={s.cover}>{cover?<Image source={{uri:cover}} style={StyleSheet.absoluteFill} resizeMode="cover"/>:<Ionicons name="book" size={46} color={colors.white}/>}</View><Text style={s.eyebrow}>DETAIL KOLEKSI</Text><Text style={s.title}>{title}</Text><Text style={s.author}>{first(p.author)??"Penulis tidak diketahui"}</Text></View><View style={s.infoCard}><Text style={s.section}>Informasi buku</Text><DetailRow icon="albums-outline" label="Kategori" value={first(p.category)??"Umum"}/><DetailRow icon="calendar-outline" label="Tahun terbit" value={first(p.year)??"Tidak diketahui"}/><DetailRow icon="book-outline" label="Ketersediaan" value={first(p.availability)??"Belum diketahui"}/></View><View style={s.note}><Ionicons name="information-circle-outline" size={20} color={colors.primary}/><Text style={s.noteText}>Informasi buku bersumber dari Open Library. Ketersediaan digital dapat berubah mengikuti data penyedia.</Text></View><Pressable style={s.button} onPress={()=>router.replace("/(app)/favorites")}><Ionicons name="heart-outline" size={18} color={colors.white}/><Text style={s.buttonText}>Lihat buku favorit</Text></Pressable></ScrollView></SafeAreaView>;
+}
+function DetailRow({icon,label,value}:{icon:keyof typeof Ionicons.glyphMap;label:string;value:string}){return <View style={s.row}><View style={s.rowIcon}><Ionicons name={icon} size={18} color={colors.primary}/></View><View style={{flex:1}}><Text style={s.label}>{label}</Text><Text style={s.value}>{value}</Text></View></View>}
+const s=StyleSheet.create({screen:{flex:1,backgroundColor:colors.background},content:{padding:18,paddingBottom:40},back:{flexDirection:"row",alignItems:"center",gap:7,alignSelf:"flex-start",paddingVertical:8},backText:{fontSize:12,fontWeight:"800",color:colors.title},hero:{alignItems:"center",backgroundColor:colors.card,borderWidth:1,borderColor:colors.border,borderRadius:24,padding:22,marginTop:10},cover:{width:132,height:182,borderRadius:13,backgroundColor:colors.primary,alignItems:"center",justifyContent:"center",overflow:"hidden",marginBottom:18},eyebrow:{fontSize:9,fontWeight:"900",letterSpacing:1.8,color:colors.accent},title:{fontSize:22,lineHeight:28,fontWeight:"900",color:colors.title,textAlign:"center",marginTop:8},author:{fontSize:13,color:colors.text,marginTop:6},infoCard:{backgroundColor:colors.card,borderWidth:1,borderColor:colors.border,borderRadius:21,padding:17,marginTop:15},section:{fontSize:15,fontWeight:"900",color:colors.title,marginBottom:12},row:{flexDirection:"row",alignItems:"center",gap:11,paddingVertical:10,borderTopWidth:1,borderTopColor:colors.border},rowIcon:{width:36,height:36,borderRadius:12,backgroundColor:colors.header,alignItems:"center",justifyContent:"center"},label:{fontSize:10,color:colors.text},value:{fontSize:12,fontWeight:"800",color:colors.title,marginTop:3},note:{flexDirection:"row",alignItems:"flex-start",gap:9,backgroundColor:colors.header,padding:14,borderRadius:15,marginTop:13},noteText:{flex:1,fontSize:11,lineHeight:17,color:colors.text},button:{height:50,backgroundColor:colors.primary,borderRadius:15,marginTop:15,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8},buttonText:{fontSize:12,fontWeight:"800",color:colors.white}});
+
+
+========== src\app\(app)\search.tsx ==========
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router } from "expo-router";
+
+import BookCover from "../../components/BookCover";
+import { BookRow } from "./index";
+import { colors } from "../../constants/styles";
+import { fetchBooks } from "../../services/bookService";
+import {
+  getFavoriteBooks,
+  toggleFavoriteBook,
+} from "../../services/favoriteBookService";
+import type { Book } from "../../types/book";
+
+export default function ExploreScreen() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("Semua");
+  const [books, setBooks] = useState<Book[]>([]);
+  const [favorites, setFavorites] = useState<Book[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const [bookData, favoriteData] = await Promise.all([
+          fetchBooks(),
+          getFavoriteBooks(),
+        ]);
+
+        if (active) {
+          setBooks(bookData);
+          setFavorites(favoriteData);
+        }
+      } catch (e) {
+        if (active) {
+          setError(
+            e instanceof Error ? e.message : "Gagal memuat koleksi buku.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categories = useMemo(() => {
+    const unique = Array.from(
+      new Set(books.map((book) => book.category.trim()).filter(Boolean)),
+    );
+
+    return ["Semua", ...unique];
+  }, [books]);
+
+  const filteredBooks = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+
+    return books.filter((book) => {
+      const matchesQuery =
+        !keyword ||
+        `${book.title} ${book.author} ${book.category}`
+          .toLowerCase()
+          .includes(keyword);
+
+      const matchesCategory =
+        category === "Semua" || book.category === category;
+
+      return matchesQuery && matchesCategory;
+    });
+  }, [books, query, category]);
+
+  const featured = books.find((book) => book.coverUrl) ?? books[0];
+
+  function openDetail(book: Book) {
+    router.push({
+      pathname: "/detail",
+      params: {
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        category: book.category,
+        year: String(book.year),
+        availability: book.availability,
+        coverUrl: book.coverUrl ?? "",
+      },
+    });
+  }
+
+  async function onFavorite(book: Book) {
+    try {
+      const next = await toggleFavoriteBook(book);
+      setFavorites(next);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal memperbarui buku favorit.",
+      );
+    }
+  }
+
+  const isSearching = query.trim().length > 0 || category !== "Semua";
+
+  return (
+    <SafeAreaView style={s.screen} edges={["top"]}>
+      <FlatList
+        data={filteredBooks}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.listContent}
+        ListHeaderComponent={
+          <>
+            <View style={s.topbar}>
+              <View>
+                <Text style={s.eyebrow}>TEMUKAN BACAAN BARU</Text>
+                <Text style={s.title}>Explore</Text>
+              </View>
+
+              <Pressable
+                style={s.profileButton}
+                onPress={() => router.push("/(app)/profile")}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={20}
+                  color={colors.primary}
+                />
+              </Pressable>
+            </View>
+
+            <Text style={s.description}>
+              Temukan buku menarik dan pilih bacaan yang sesuai dengan minatmu.
+            </Text>
+
+            <View style={s.searchBox}>
+              <Ionicons
+                name="search-outline"
+                size={20}
+                color={colors.primary}
+              />
+
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Cari judul, penulis, kategori..."
+                placeholderTextColor="#929B93"
+                style={s.searchInput}
+                autoCapitalize="none"
+                returnKeyType="search"
+              />
+
+              {query.length > 0 ? (
+                <Pressable onPress={() => setQuery("")}>
+                  <Ionicons name="close-circle" size={20} color={colors.text} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {!isSearching && featured ? (
+              <>
+                <View style={s.sectionHeading}>
+                  <View>
+                    <Text style={s.sectionTitle}>Pilihan untukmu</Text>
+                    <Text style={s.sectionCaption}>
+                      Mulai petualangan membaca berikutnya
+                    </Text>
+                  </View>
+                  <Ionicons name="sparkles" size={21} color={colors.accent} />
+                </View>
+
+                <Pressable
+                  onPress={() => openDetail(featured)}
+                  style={s.featuredCard}
+                >
+                  <View style={s.featuredCopy}>
+                    <View style={s.featuredBadge}>
+                      <Ionicons name="star" size={11} color="#F5D88A" />
+                      <Text style={s.featuredBadgeText}>REKOMENDASI</Text>
+                    </View>
+
+                    <Text style={s.featuredTitle} numberOfLines={3}>
+                      {featured.title}
+                    </Text>
+
+                    <Text style={s.featuredAuthor} numberOfLines={1}>
+                      {featured.author}
+                    </Text>
+
+                    <View style={s.featuredAction}>
+                      <Text style={s.featuredActionText}>Jelajahi buku</Text>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={15}
+                        color={colors.primary}
+                      />
+                    </View>
+                  </View>
+
+                  <BookCover uri={featured.coverUrl} large />
+                </Pressable>
+              </>
+            ) : null}
+
+            <View style={s.sectionHeading}>
+              <View>
+                <Text style={s.sectionTitle}>Kategori buku</Text>
+                <Text style={s.sectionCaption}>
+                  Pilih topik yang kamu sukai
+                </Text>
+              </View>
+              <Ionicons name="grid-outline" size={20} color={colors.accent} />
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.categoryList}
+            >
+              {categories.map((item) => {
+                const selected = category === item;
+
+                return (
+                  <Pressable
+                    key={item}
+                    onPress={() => setCategory(item)}
+                    style={[s.categoryChip, selected && s.categoryChipActive]}
+                  >
+                    <Text
+                      style={[s.categoryText, selected && s.categoryTextActive]}
+                    >
+                      {item}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={s.resultsHeader}>
+              <View>
+                <Text style={s.sectionTitle}>
+                  {isSearching ? "Hasil penelusuran" : "Jelajahi koleksi"}
+                </Text>
+                <Text style={s.sectionCaption}>
+                  {isSearching
+                    ? "Buku yang sesuai dengan pilihanmu"
+                    : "Semua buku yang tersedia"}
+                </Text>
+              </View>
+
+              <View style={s.resultCount}>
+                <Text style={s.resultCountText}>{filteredBooks.length}</Text>
+              </View>
+            </View>
+
+            {loading ? (
+              <View style={s.statusBox}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={s.statusText}>Memuat koleksi buku...</Text>
+              </View>
+            ) : null}
+
+            {error ? (
+              <View style={s.errorBox}>
+                <Ionicons
+                  name="cloud-offline-outline"
+                  size={23}
+                  color={colors.danger}
+                />
+                <Text style={s.errorText}>{error}</Text>
+              </View>
+            ) : null}
+          </>
+        }
+        renderItem={({ item }) => (
+          <BookRow
+            book={item}
+            favorite={favorites.some((favorite) => favorite.id === item.id)}
+            onOpen={() => openDetail(item)}
+            onFavorite={() => void onFavorite(item)}
+          />
+        )}
+        ListEmptyComponent={() => {
+          if (loading || error) return null;
+
+          return (
+            <View style={s.emptyBox}>
+              <View style={s.emptyIcon}>
+                <Ionicons
+                  name="book-outline"
+                  size={30}
+                  color={colors.primary}
+                />
+              </View>
+
+              <Text style={s.emptyTitle}>Buku tidak ditemukan</Text>
+
+              <Text style={s.emptyDescription}>
+                Coba gunakan kata kunci atau kategori yang berbeda.
+              </Text>
+
+              <Pressable
+                onPress={() => {
+                  setQuery("");
+                  setCategory("Semua");
+                }}
+                style={s.resetButton}
+              >
+                <Text style={s.resetButtonText}>Atur ulang pencarian</Text>
+              </Pressable>
+            </View>
+          );
+        }}
+        ListFooterComponent={<View style={{ height: 105 }} />}
+      />
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  listContent: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+  },
+  topbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  eyebrow: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.8,
+    color: colors.accent,
+  },
+  title: {
+    fontSize: 29,
+    fontWeight: "900",
+    letterSpacing: -1,
+    color: colors.title,
+    marginTop: 4,
+  },
+  profileButton: {
+    width: 43,
+    height: 43,
+    borderRadius: 15,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  description: {
+    fontSize: 12,
+    lineHeight: 19,
+    color: colors.text,
+    marginTop: 7,
+    maxWidth: 290,
+  },
+  searchBox: {
+    height: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingHorizontal: 15,
+    marginTop: 19,
+    backgroundColor: colors.card,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12,
+    color: colors.title,
+  },
+  sectionHeading: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 25,
+    marginBottom: 13,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    color: colors.title,
+  },
+  sectionCaption: {
+    fontSize: 11,
+    color: colors.text,
+    marginTop: 4,
+  },
+  featuredCard: {
+    minHeight: 185,
+    backgroundColor: colors.primary,
+    borderRadius: 23,
+    padding: 17,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    overflow: "hidden",
+  },
+  featuredCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  featuredBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#FFFFFF20",
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  featuredBadgeText: {
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1,
+    color: colors.white,
+  },
+  featuredTitle: {
+    fontSize: 18,
+    lineHeight: 23,
+    fontWeight: "900",
+    color: colors.white,
+    marginTop: 12,
+  },
+  featuredAuthor: {
+    fontSize: 10,
+    color: "#E0EAE2",
+    marginTop: 5,
+  },
+  featuredAction: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: colors.white,
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    marginTop: 13,
+  },
+  featuredActionText: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.primary,
+  },
+  categoryList: {
+    gap: 9,
+    paddingRight: 18,
+    paddingBottom: 3,
+  },
+  categoryChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: colors.card,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  categoryChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  categoryTextActive: {
+    color: colors.white,
+  },
+  resultsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 25,
+    marginBottom: 13,
+  },
+  resultCount: {
+    minWidth: 34,
+    height: 32,
+    paddingHorizontal: 9,
+    borderRadius: 11,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resultCountText: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: colors.primary,
+  },
+  statusBox: {
+    padding: 25,
+    alignItems: "center",
+    gap: 9,
+  },
+  statusText: {
+    fontSize: 11,
+    color: colors.text,
+  },
+  errorBox: {
+    padding: 16,
+    backgroundColor: "#FCEFEB",
+    borderRadius: 15,
+    alignItems: "center",
+    gap: 7,
+  },
+  errorText: {
+    fontSize: 11,
+    color: colors.danger,
+    textAlign: "center",
+  },
+  emptyBox: {
+    alignItems: "center",
+    paddingHorizontal: 25,
+    paddingVertical: 35,
+  },
+  emptyIcon: {
+    width: 62,
+    height: 62,
+    borderRadius: 20,
+    backgroundColor: "#E7EFE9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.title,
+    marginTop: 14,
+  },
+  emptyDescription: {
+    fontSize: 11,
+    lineHeight: 18,
+    textAlign: "center",
+    color: colors.text,
+    marginTop: 6,
+  },
+  resetButton: {
+    marginTop: 15,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  resetButtonText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.white,
+  },
+});
+
+
+========== src\lib\supabase.ts ==========
+import { createClient } from "@supabase/supabase-js";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+import type { Database } from "../types/database";
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+const secureStorage = {
+  getItem: (key: string) => SecureStore.getItemAsync(key),
+  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
+  removeItem: (key: string) => SecureStore.deleteItemAsync(key),
+};
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error(
+    "Supabase belum dikonfigurasi. Isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di .env atau .env.local, lalu restart Expo.",
+  );
+}
+
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    // SecureStore is native-only; web uses Supabase's browser storage default.
+    ...(Platform.OS === "web" ? {} : { storage: secureStorage }),
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: Platform.OS === "web",
+  },
+});
+
+
+========== package.json ==========
+{
+  "name": "demo_mobile1",
+  "main": "expo-router/entry",
+  "version": "1.0.0",
+  "dependencies": {
+    "@expo/ui": "~58.2.0",
+    "@expo/vector-icons": "^15.0.2",
+    "@supabase/supabase-js": "^2.119.2",
+    "ansi-escapes": "^7.3.0",
+    "expo": "~58.1.4",
+    "expo-battery": "~58.0.4",
+    "expo-camera": "~58.0.15",
+    "expo-clipboard": "~58.0.4",
+    "expo-constants": "~58.0.16",
+    "expo-device": "~58.0.5",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-glass-effect": "~58.0.6",
+    "expo-image": "~58.0.19",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-location": "~58.0.24",
+    "expo-notifications": "~58.1.12",
+    "expo-router": "~58.1.1",
+    "expo-secure-store": "~58.0.4",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.6",
+    "expo-symbols": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4",
+    "react-native-worklets": "0.13.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "reset-project": "node ./scripts/reset-project.js",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "lint": "expo lint"
+  },
+  "private": true
+}
+
+

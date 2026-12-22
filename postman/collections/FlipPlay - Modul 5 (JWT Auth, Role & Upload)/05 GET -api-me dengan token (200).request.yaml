@@ -1,0 +1,19 @@
+$kind: http-request
+name: 05 GET /api/me dengan token (200)
+url: "{{base_url}}/api/me"
+method: GET
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test("Profil Irwand creator", function () {
+          var user = pm.response.json().user;
+          pm.expect(user.email).to.eql("irwand@flipplay.test");
+          pm.expect(user.role).to.eql("creator");
+      });
+    language: text/javascript
+order: 5000

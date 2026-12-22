@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base_url}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+        "name": "User Demo",
+        "email": "demo@flipplay.test",
+        "password": "password123"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 422", function () {
+          pm.response.to.have.status(422);
+      });
+      pm.test("Ada error email", function () {
+          pm.expect(pm.response.json().errors.email).to.exist;
+      });
+    language: text/javascript
+order: 2000

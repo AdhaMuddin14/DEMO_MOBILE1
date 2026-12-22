@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/api/media/{{media_id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+        "episodes": 13
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 11000
