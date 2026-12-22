@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
 export function useNotificationListener(enabled: boolean) {
@@ -12,9 +12,7 @@ export function useNotificationListener(enabled: boolean) {
     let active = true;
     let lastHandled: string | null = null;
 
-    function handleResponse(
-      response: Notifications.NotificationResponse
-    ) {
+    function handleResponse(response: Notifications.NotificationResponse) {
       if (!active) return;
 
       const id = response.notification.request.identifier;
@@ -31,13 +29,13 @@ export function useNotificationListener(enabled: boolean) {
     }
 
     const subscription =
-      Notifications.addNotificationResponseReceivedListener(
-        handleResponse
-      );
+      Notifications.addNotificationResponseReceivedListener(handleResponse);
 
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (response) handleResponse(response);
+        if (response && active) {
+          handleResponse(response);
+        }
       })
       .catch(console.warn);
 

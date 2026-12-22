@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../constants/styles";
 import {
-  logNotificationStatus,  scheduleReadingReminder,
+  logNotificationStatus,
+  scheduleReadingReminder,
   cancelReadingReminder,
+  getBooklistPushToken,
 } from "../services/notificationService";
 
 export default function ReadingReminderPanel() {
@@ -43,6 +45,23 @@ export default function ReadingReminderPanel() {
       setBusy(false);
     }
   }
+async function registerPush() {
+  setBusy(true);
+
+  try {
+    const token = await getBooklistPushToken();
+    console.log("[BOOKLIST] Expo Push Token:", token);
+    setMessage("Push token berhasil dibuat. Periksa PowerShell.");
+  } catch (error) {
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : "Gagal mengambil push token."
+    );
+  } finally {
+    setBusy(false);
+  }
+}
 
   return (
     <View style={s.card}>
@@ -68,6 +87,13 @@ export default function ReadingReminderPanel() {
           <Text style={s.buttonText}>Batalkan pengingat</Text>
         </Pressable>
       )}
+<Pressable
+  style={s.button}
+  disabled={busy}
+  onPress={() => void registerPush()}
+>
+  <Text style={s.buttonText}>Aktifkan push notification</Text>
+</Pressable>
       {!!message && <Text style={s.caption}>{message}</Text>}
     </View>
   );
