@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import {
   ActivityIndicator,
@@ -702,8 +702,7 @@ export default function LibraryDashboard() {
               Belum ada tugas koleksi.
             </Text>
           </View>
-        ) : null
-      }
+        ) : undefined      }
       ListFooterComponent={
         <Pressable
           accessibilityRole="button"
@@ -721,3 +720,4 @@ export default function LibraryDashboard() {
     />
   );
 }
+
