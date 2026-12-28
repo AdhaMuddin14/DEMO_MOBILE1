@@ -1,4 +1,4 @@
-﻿import {
+import {
   Tabs,
   TabList,
   TabTrigger,
@@ -49,7 +49,7 @@ export function TabButton({ children, isFocused, ref: _ref, ...props }: TabTrigg
 
 export function CustomTabList(props: TabListProps) {
   const scheme = useColorScheme();
-  const colors = Colors[scheme ?? 'light'];
+  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
   return (
     <View {...props} style={styles.tabListContainer}>

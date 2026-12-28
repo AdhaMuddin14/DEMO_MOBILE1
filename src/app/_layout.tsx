@@ -2,9 +2,11 @@
 import { Stack } from "expo-router";
 
 import { AuthProvider, useAuth } from "../contexts/AuthContext";
+import { useNotificationListener } from "../services/useNotificationListener";
 
 function RootNavigation() {
   const { session, loading } = useAuth();
+  useNotificationListener(!loading && !!session);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

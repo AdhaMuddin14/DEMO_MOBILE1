@@ -47,6 +47,7 @@
           "locationWhenInUsePermission": "Izinkan BOOKLIST mengakses lokasi saat aplikasi digunakan."
         }
       ],
+      "expo-notifications",
       [
         "expo-splash-screen",
         {

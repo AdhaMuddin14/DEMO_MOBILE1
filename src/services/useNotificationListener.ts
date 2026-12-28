@@ -22,7 +22,7 @@ export function useNotificationListener(enabled: boolean) {
       const data = response.notification.request.content.data;
 
       if (data?.screen === "activity") {
-        router.navigate("/(app)/activity");
+        router.navigate("/(app)");
       }
 
       void Notifications.clearLastNotificationResponseAsync();
