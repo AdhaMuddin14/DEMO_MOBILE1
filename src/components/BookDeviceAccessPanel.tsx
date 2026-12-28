@@ -665,6 +665,18 @@ export function BookDeviceAccessPanel() {
           </Text>
         </Pressable>
 
+        {documentFeedback ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[
+              panelStyles.feedback,
+              documentFeedback.kind === "error" && panelStyles.error,
+              documentFeedback.kind === "success" && panelStyles.success,
+            ]}
+          >
+            {documentFeedback.text}
+          </Text>
+        ) : null}
         {selectedDocumentInfo && (
           <View
             style={{
@@ -1024,3 +1036,4 @@ const panelStyles = StyleSheet.create({
     textAlign: "center",
   },
 });
+

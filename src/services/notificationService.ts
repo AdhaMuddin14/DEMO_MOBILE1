@@ -20,7 +20,7 @@ export async function prepareNotifications(): Promise<boolean> {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("reading-reminders", {
       name: "Pengingat Membaca",
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: 4,
     });
   }
 
@@ -112,3 +112,4 @@ export async function getBooklistPushToken(): Promise<string> {
 
   return token.data;
 }
+
