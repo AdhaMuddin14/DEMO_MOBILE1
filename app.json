@@ -33,7 +33,7 @@
                                      "expo-image-picker",
                                      {
                                          "photosPermission":  "Izinkan BOOKLIST memilih foto sampul buku dari galeri.",
-                                         "cameraPermission":  false,
+                                         "cameraPermission":  "Izinkan BOOKLIST menggunakan kamera untuk demo akses perangkat.",
                                          "microphonePermission":  false
                                      }
                                  ],

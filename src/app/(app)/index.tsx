@@ -67,20 +67,16 @@ export default function BookHomeScreen() {
     }
   }, []);
 
-  // Memuat data awal tanpa memanggil setState secara sinkron di effect.
+  // Memuat buku dan favorit secara terpisah.
   useEffect(() => {
     let active = true;
 
-    async function initialize() {
+    async function initializeBooks() {
       try {
-        const [bookData, favoriteData] = await Promise.all([
-          fetchBooks(),
-          getFavoriteBooks(),
-        ]);
+        const bookData = await fetchBooks();
 
         if (active) {
           setBooks(bookData);
-          setFavorites(favoriteData);
         }
       } catch (e) {
         if (active) {
@@ -97,7 +93,20 @@ export default function BookHomeScreen() {
       }
     }
 
-    void initialize();
+    async function initializeFavorites() {
+      try {
+        const favoriteData = await getFavoriteBooks();
+
+        if (active) {
+          setFavorites(favoriteData);
+        }
+      } catch (e) {
+        console.warn("Favorit gagal dimuat:", e);
+      }
+    }
+
+    void initializeBooks();
+    void initializeFavorites();
 
     return () => {
       active = false;
@@ -164,7 +173,7 @@ export default function BookHomeScreen() {
               </Pressable>
             </View>
 
-            <Text style={s.greeting}>Halo, {name} 👋</Text>
+            <Text style={s.greeting}>Halo, {name} ðŸ‘‹</Text>
             <Text style={s.subGreeting}>
               Temukan bacaan berikutnya yang ingin kamu jelajahi.
             </Text>
@@ -325,7 +334,7 @@ export function BookRow({
           {book.author}
         </Text>
         <Text style={s.bookMeta} numberOfLines={1}>
-          {book.category} · {book.year || "Tahun tidak diketahui"}
+          {book.category} Â· {book.year || "Tahun tidak diketahui"}
         </Text>
         <View style={s.availability}>
           <View style={s.dot} />

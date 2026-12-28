@@ -9,16 +9,19 @@ function RootNavigation() {
 
   useNotificationListener(!loading && !!session);
 
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
-      <Stack.Protected guard={!loading && !session}>
+
+      <Stack.Protected guard={!session}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
-      <Stack.Protected guard={!loading && !!session}>
+
+      <Stack.Protected guard={!!session}>
         <Stack.Screen name="(app)" />
-        <Stack.Screen name="detail" options={{ headerShown: false }} />
-        <Stack.Screen name="explore" options={{ headerShown: false }} />
+        <Stack.Screen name="detail" />
+        <Stack.Screen name="explore" />
       </Stack.Protected>
     </Stack>
   );
