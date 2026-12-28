@@ -83,7 +83,9 @@ export default function LoginScreen() {
             password: cleanPassword,
           });
 
-      if (result.error) {
+      
+
+    if (result.error) {
         setError(getAuthErrorMessage(result.error));
       } else if (isRegistering && !result.data.session) {
         setNotice("Pendaftaran berhasil. Periksa email untuk konfirmasi akun.");

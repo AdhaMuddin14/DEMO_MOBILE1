@@ -23,6 +23,7 @@ import {
 import type { Book } from "../../types/book";
 
 export default function BookHomeScreen() {
+  console.log("[HOME] Beranda berhasil dirender");
   const { user } = useAuth();
 
   const nameValue = user?.user_metadata?.display_name;
@@ -173,7 +174,7 @@ export default function BookHomeScreen() {
               </Pressable>
             </View>
 
-            <Text style={s.greeting}>Halo, {name} ðŸ‘‹</Text>
+            <Text style={s.greeting}>Halo, {name} <Ionicons name="hand-right-outline" size={21} color={colors.primary} /></Text>
             <Text style={s.subGreeting}>
               Temukan bacaan berikutnya yang ingin kamu jelajahi.
             </Text>
@@ -334,7 +335,7 @@ export function BookRow({
           {book.author}
         </Text>
         <Text style={s.bookMeta} numberOfLines={1}>
-          {book.category} Â· {book.year || "Tahun tidak diketahui"}
+          {book.category} {"•"} {book.year || "Tahun tidak diketahui"}
         </Text>
         <View style={s.availability}>
           <View style={s.dot} />

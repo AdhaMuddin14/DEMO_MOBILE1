@@ -36,7 +36,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      console.log("[AUTH EVENT]", event, !!nextSession);
       receivedAuthEvent = true;
       if (mounted) {
         setRealtimeStatus(nextSession ? "connecting" : "disconnected");
@@ -124,7 +125,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [session?.user.id]);
 
   async function signOut() {
-    const { error } = await supabase.auth.signOut();
+    console.time("[AUTH] Durasi logout");
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    console.timeEnd("[AUTH] Durasi logout");
     if (error) {
       throw error;
     }
@@ -154,3 +157,4 @@ export function useAuth() {
   }
   return context;
 }
+
